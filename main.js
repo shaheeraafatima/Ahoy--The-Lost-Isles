@@ -102,27 +102,50 @@ createRock(5, -1, 0.8);
 createRock(2, 4, 0.7);
 
 // TREASURE CHEST
-function createChest(x, z) {
-    const chest = new THREE.Group();
 
-    const wood = new THREE.MeshStandardMaterial({ color: 0x754321 });
-    const gold = new THREE.MeshStandardMaterial({ color: 0xffc300 });
+let chest;
+let chestLid;
+let chestOpened = false;
+let coins = 0;
+
+function createChest(x, z) {
+    chest = new THREE.Group();
+
+    const wood = new THREE.MeshStandardMaterial({
+        color: 0x754321
+    });
+
+    const gold = new THREE.MeshStandardMaterial({
+        color: 0xffc300,
+        metalness: 0.5
+    });
 
     const base = new THREE.Mesh(
-        new THREE.BoxGeometry(1.5, 0.8, 1), wood
+        new THREE.BoxGeometry(1.5, 0.8, 1),
+        wood
     );
+
     base.position.y = 0.5;
     chest.add(base);
 
+    chestLid = new THREE.Group();
+
     const lid = new THREE.Mesh(
-        new THREE.BoxGeometry(1.5, 0.2, 1), wood
+        new THREE.BoxGeometry(1.5, 0.2, 1),
+        wood
     );
-    lid.position.y = 1;
-    chest.add(lid);
+
+    lid.position.y = 0;
+    chestLid.add(lid);
+
+    chestLid.position.set(0, 0.9, -0.5);
+    chest.add(chestLid);
 
     const lock = new THREE.Mesh(
-        new THREE.BoxGeometry(0.2, 0.3, 0.08), gold
+        new THREE.BoxGeometry(0.2, 0.3, 0.08),
+        gold
     );
+
     lock.position.set(0, 0.7, 0.54);
     chest.add(lock);
 
@@ -131,6 +154,33 @@ function createChest(x, z) {
 }
 
 createChest(0, 3);
+
+const treasureCoins = [];
+
+function createCoins() {
+    for (let i = 0; i < 5; i++) {
+        const coin = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12),
+            new THREE.MeshStandardMaterial({
+                color: 0xffd700,
+                metalness: 0.7,
+                roughness: 0.3
+            })
+        );
+
+        coin.rotation.x = Math.PI / 2;
+
+        coin.position.set(
+            chest.position.x + (Math.random() - 0.5) * 1.5,
+            1.5 + Math.random(),
+            chest.position.z + (Math.random() - 0.5) * 1.5
+        );
+
+        scene.add(coin);
+        treasureCoins.push(coin);
+    }
+}
+
 
 // ==================================
 // PIRATE CHARACTER
@@ -217,6 +267,34 @@ window.addEventListener('keyup', (event) => {
     keys[event.key.toLowerCase()] = false;
 });
 
+
+window.addEventListener('keydown', (event) => {
+    if (event.key.toLowerCase() === 'e' && !event.repeat) {
+        if (chestOpened) return;
+
+        const distance = pirate.position.distanceTo(
+            chest.position
+        );
+
+        if (distance < 3) {
+            chestOpened = true;
+
+            chestLid.rotation.x = -Math.PI / 2;
+
+            createCoins();
+
+            coins += 100;
+
+            document.getElementById('coin-counter').textContent =
+                `🪙 Gold: ${coins}`;
+
+            document.getElementById('interaction-message').textContent =
+                'Treasure discovered! +100 Gold';
+        }
+    }
+});
+
+
 const clock = new THREE.Clock();
 
 function updatePlayer(delta) {
@@ -284,6 +362,17 @@ function animate() {
 
     updatePlayer(delta);
     updateCamera();
+
+    if (!chestOpened) {
+        const distance = pirate.position.distanceTo(chest.position);
+
+        document.getElementById('interaction-message').textContent =
+            distance < 3 ? 'Press E to open treasure chest' : '';
+    }
+
+    treasureCoins.forEach((coin) => {
+        coin.rotation.y += 0.02;
+    });
 
     renderer.render(scene, camera);
 }
