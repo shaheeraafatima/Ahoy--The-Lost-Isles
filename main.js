@@ -107,7 +107,7 @@ let chestLid;
 let chestOpened = false;
 let coins = 0;
 let collectibleCoins = [];
-
+let shipBoarded = false;
 function createChest(x, z) {
     chest = new THREE.Group();
 
@@ -152,6 +152,84 @@ function createChest(x, z) {
     chest.position.set(x, 0.9, z);
     scene.add(chest);
 }
+
+function createShip() {
+    const ship = new THREE.Group();
+
+    // Ship materials
+    const wood = new THREE.MeshStandardMaterial({
+        color: 0x6b351c,
+        roughness: 0.9
+    });
+
+    const darkWood = new THREE.MeshStandardMaterial({
+        color: 0x3b2015
+    });
+
+    const sailMaterial = new THREE.MeshStandardMaterial({
+        color: 0xf5e6c8,
+        side: THREE.DoubleSide
+    });
+
+    // Main hull
+    const hull = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 0.7, 5),
+        wood
+    );
+    hull.position.y = 0.3;
+    ship.add(hull);
+
+    // Front pointed bow
+    const bow = new THREE.Mesh(
+        new THREE.ConeGeometry(1.25, 1.5, 4),
+        wood
+    );
+    bow.rotation.x = Math.PI / 2;
+    bow.position.set(0, 0.3, -2.7);
+    ship.add(bow);
+
+    // Deck
+    const deck = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 0.15, 4.5),
+        darkWood
+    );
+    deck.position.y = 0.7;
+    ship.add(deck);
+
+    // Mast
+    const mast = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.12, 4, 8),
+        darkWood
+    );
+    mast.position.set(0, 2.7, 0);
+    ship.add(mast);
+
+    // Sail
+    const sail = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.2, 2.5),
+        sailMaterial
+    );
+    sail.position.set(0, 2.8, 0);
+    ship.add(sail);
+
+    // Flag
+    const flag = new THREE.Mesh(
+        new THREE.BoxGeometry(0.8, 0.4, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0x202020 })
+    );
+    flag.position.set(0.4, 4.65, 0);
+    ship.add(flag);
+
+    // Position the ship near the beach
+     ship.position.set(7.5, 0.2, -1);
+
+    scene.add(ship);
+
+    return ship;
+}
+
+const pirateShip = createShip();
+
 
 createChest(0, 3);
 
@@ -328,6 +406,30 @@ window.addEventListener('keydown', (event) => {
 });
 
 
+window.addEventListener('keydown', (event) => {
+    if (event.key.toLowerCase() === 'e' && !event.repeat) {
+
+        if (shipBoarded) return;
+
+        const distance = pirate.position.distanceTo(
+            pirateShip.position
+        );
+
+        if (distance < 6) {
+            shipBoarded = true;
+
+            pirate.position.set(
+                pirateShip.position.x,
+                0.9,
+                pirateShip.position.z
+            );
+
+            document.getElementById('interaction-message').textContent =
+                'You boarded the ship! Ready to sail!';
+        }
+    }
+});
+
 
 const clock = new THREE.Clock();
 
@@ -366,9 +468,9 @@ function updatePlayer(delta) {
         pirate.position.x ** 2 + pirate.position.z ** 2
     );
 
-    if (distance > 5.5) {
-        pirate.position.setLength(5.5);
-    }
+   if (!shipBoarded && distance > 5.5) {
+    pirate.position.setLength(5.5);
+}
     // Check collectible coin distances
 collectibleCoins.forEach((coin, index) => {
     coin.rotation.y += delta * 2;
@@ -413,12 +515,15 @@ function animate() {
     updatePlayer(delta);
     updateCamera();
 
-    if (!chestOpened) {
-        const distance = pirate.position.distanceTo(chest.position);
+  if (shipBoarded) {
+    document.getElementById('interaction-message').textContent =
+        'You boarded the ship! Ready to sail!';
+} else if (!chestOpened) {
+    const distance = pirate.position.distanceTo(chest.position);
 
-        document.getElementById('interaction-message').textContent =
-            distance < 3 ? 'Press E to open treasure chest' : '';
-    }
+    document.getElementById('interaction-message').textContent =
+        distance < 3 ? 'Press E to open treasure chest' : '';
+}
 
    
 
