@@ -47,6 +47,62 @@ const grass = new THREE.Mesh(
 grass.position.y = 0.9;
 scene.add(grass);
 
+function createJungleIsland(x, z) {
+    const island = new THREE.Group();
+
+    // Sandy base
+    const sand = new THREE.Mesh(
+        new THREE.CylinderGeometry(7, 8, 1.5, 8),
+        new THREE.MeshStandardMaterial({ color: 0xc99b55 })
+    );
+    sand.position.y = 0;
+    island.add(sand);
+
+    // Green grass
+    const grass = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.5, 7, 0.3, 8),
+        new THREE.MeshStandardMaterial({ color: 0x286b38 })
+    );
+    grass.position.y = 0.9;
+    island.add(grass);
+
+    island.position.set(x, 0, z);
+    scene.add(island);
+
+    return island;
+}
+
+const jungleIsland = createJungleIsland(40, 0);
+//Jungle Trees
+
+function createJungleTree(x, z, island) {
+    const tree = new THREE.Group();
+
+    const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.4, 3, 6),
+        new THREE.MeshStandardMaterial({ color: 0x57351f })
+    );
+    trunk.position.y = 2;
+    tree.add(trunk);
+
+    const leaves = new THREE.Mesh(
+        new THREE.ConeGeometry(1.5, 3, 6),
+        new THREE.MeshStandardMaterial({ color: 0x14532d })
+    );
+    leaves.position.y = 4;
+    tree.add(leaves);
+
+    tree.position.set(x, 1, z);
+    island.add(tree);
+}
+
+createJungleTree(-2, -2, jungleIsland);
+createJungleTree(2, -2, jungleIsland);
+createJungleTree(-3, 2, jungleIsland);
+createJungleTree(3, 2, jungleIsland);
+createJungleTree(0, 0, jungleIsland);
+
+
 // PALM TREES
 function createPalmTree(x, z, scale = 1) {
     const tree = new THREE.Group();
@@ -204,6 +260,47 @@ function createShip() {
     );
     mast.position.set(0, 2.7, 0);
     ship.add(mast);
+    
+// STEERING WHEEL
+const wheelGroup = new THREE.Group();
+
+const wheelMaterial = new THREE.MeshStandardMaterial({
+    color: 0x4a2815
+});
+
+// Outer wheel
+const wheelRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.4, 0.055, 8, 12),
+    wheelMaterial
+);
+wheelGroup.add(wheelRing);
+
+// Centre
+const wheelCenter = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.12, 8),
+    wheelMaterial
+);
+wheelCenter.rotation.x = Math.PI / 2;
+wheelGroup.add(wheelCenter);
+
+// Wheel spokes
+for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+
+    const spoke = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.85, 0.06),
+        wheelMaterial
+    );
+
+    spoke.rotation.z = angle;
+    wheelGroup.add(spoke);
+}
+
+// Position at the rear of the ship
+wheelGroup.position.set(0, 1.5, 1.7);
+wheelGroup.rotation.x = Math.PI / 2;
+
+ship.add(wheelGroup);
 
     // Sail
     const sail = new THREE.Mesh(
@@ -349,12 +446,23 @@ for (let i = 0; i < 2; i++) {
 }
 
 // ARMS
+
+const arms = [];
+
 for (let i = 0; i < 2; i++) {
     const arm = new THREE.Mesh(
-        new THREE.BoxGeometry(0.25, 0.85, 0.3), shirt
+        new THREE.BoxGeometry(0.25, 0.85, 0.3),
+        shirt
     );
-    arm.position.set(i === 0 ? -0.55 : 0.55, 1.5, 0);
+
+    arm.position.set(
+        i === 0 ? -0.55 : 0.55,
+        1.5,
+        0
+    );
+
     pirate.add(arm);
+    arms.push(arm);
 }
 
 // PLACE PIRATE
@@ -457,11 +565,20 @@ if (shipBoarded) {
     if (distance < 6) {
         shipBoarded = true;
 
-        pirate.position.set(
-            pirateShip.position.x,
-            0.9,
-            pirateShip.position.z
-        );
+       const deckOffset = new THREE.Vector3(0.65, 0, 0.8);
+
+deckOffset.applyAxisAngle(
+    new THREE.Vector3(0, 1, 0),
+    pirateShip.rotation.y
+);
+
+pirate.position.set(
+    pirateShip.position.x + deckOffset.x,
+    0.9,
+    pirateShip.position.z + deckOffset.z
+);
+
+pirate.rotation.y = pirateShip.rotation.y;
 
         document.getElementById('interaction-message').textContent =
             'You boarded the ship!';
@@ -473,25 +590,44 @@ const clock = new THREE.Clock();
 
 function updatePlayer(delta) {
     const speed = 5;
-    if (shipBoarded) {
+  
+if (shipBoarded) {
     const shipSpeed = 4;
+    const turnSpeed = 1.5;
 
-    if (keys['w']) {
-        pirateShip.position.z -= shipSpeed * delta;
-    }
-
-    if (keys['s']) {
-        pirateShip.position.z += shipSpeed * delta;
-    }
-
+    // Turn the ship
     if (keys['a']) {
-        pirateShip.rotation.y += 1.5 * delta;
+        pirateShip.rotation.y += turnSpeed * delta;
     }
 
     if (keys['d']) {
-        pirateShip.rotation.y -= 1.5 * delta;
+        pirateShip.rotation.y -= turnSpeed * delta;
     }
 
+    // Calculate the direction the ship is facing
+    const forward = new THREE.Vector3(0, 0, -1);
+
+    forward.applyAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        pirateShip.rotation.y
+    );
+
+    // Move forward or backward in the facing direction
+    if (keys['w']) {
+        pirateShip.position.addScaledVector(
+            forward,
+            shipSpeed * delta
+        );
+    }
+
+    if (keys['s']) {
+        pirateShip.position.addScaledVector(
+            forward,
+            -shipSpeed * delta
+        );
+    }
+
+    // Keep pirate aboard
     pirate.position.set(
         pirateShip.position.x,
         0.9,
@@ -500,6 +636,7 @@ function updatePlayer(delta) {
 
     return;
 }
+
     let moveX = 0;
     let moveZ = 0;
 
@@ -590,8 +727,21 @@ function animate() {
         distance < 3 ? 'Press E to open treasure chest' : '';
 }
 
-   
+   if (shipBoarded) {
+    pirateShip.position.y = 0.2 + Math.sin(performance.now() * 0.002) * 0.12;
+}
+if (shipBoarded) {
+    const sailingMotion = Math.sin(performance.now() * 0.003) * 0.12;
 
+    arms[0].rotation.z = sailingMotion;
+    arms[1].rotation.z = -sailingMotion;
+
+    body.rotation.z = sailingMotion * 0.3;
+} else {
+    arms[0].rotation.z = 0;
+    arms[1].rotation.z = 0;
+    body.rotation.z = 0;
+}
     renderer.render(scene, camera);
 }
 
