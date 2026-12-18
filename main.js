@@ -108,6 +108,7 @@ let chestOpened = false;
 let coins = 0;
 let collectibleCoins = [];
 let shipBoarded = false;
+let shipSailing = false;
 function createChest(x, z) {
     chest = new THREE.Group();
 
@@ -406,27 +407,64 @@ window.addEventListener('keydown', (event) => {
 });
 
 
+
 window.addEventListener('keydown', (event) => {
-    if (event.key.toLowerCase() === 'e' && !event.repeat) {
+    if (event.key.toLowerCase() !== 'e' || event.repeat) return;
 
-        if (shipBoarded) return;
+    // UNBOARD THE SHIP
+if (shipBoarded) {
 
-        const distance = pirate.position.distanceTo(
-            pirateShip.position
+    // Check distance from the island centre
+    const distanceFromIsland = Math.sqrt(
+        pirateShip.position.x ** 2 +
+        pirateShip.position.z ** 2
+    );
+
+    // Don't allow unboarding in deep ocean
+    if (distanceFromIsland > 9) {
+        document.getElementById('interaction-message').textContent =
+            'Sail closer to the island to unboard!';
+        return;
+    }
+
+    shipBoarded = false;
+
+    // Move pirate towards the island
+    const direction = new THREE.Vector3(
+        -pirateShip.position.x,
+        0,
+        -pirateShip.position.z
+    ).normalize();
+
+    pirate.position.set(
+        pirateShip.position.x + direction.x * 2,
+        1.05,
+        pirateShip.position.z + direction.z * 2
+    );
+
+    document.getElementById('interaction-message').textContent =
+        'You left the ship!';
+
+    return;
+}
+
+
+    // BOARD THE SHIP
+    const distance = pirate.position.distanceTo(
+        pirateShip.position
+    );
+
+    if (distance < 6) {
+        shipBoarded = true;
+
+        pirate.position.set(
+            pirateShip.position.x,
+            0.9,
+            pirateShip.position.z
         );
 
-        if (distance < 6) {
-            shipBoarded = true;
-
-            pirate.position.set(
-                pirateShip.position.x,
-                0.9,
-                pirateShip.position.z
-            );
-
-            document.getElementById('interaction-message').textContent =
-                'You boarded the ship! Ready to sail!';
-        }
+        document.getElementById('interaction-message').textContent =
+            'You boarded the ship!';
     }
 });
 
@@ -435,6 +473,33 @@ const clock = new THREE.Clock();
 
 function updatePlayer(delta) {
     const speed = 5;
+    if (shipBoarded) {
+    const shipSpeed = 4;
+
+    if (keys['w']) {
+        pirateShip.position.z -= shipSpeed * delta;
+    }
+
+    if (keys['s']) {
+        pirateShip.position.z += shipSpeed * delta;
+    }
+
+    if (keys['a']) {
+        pirateShip.rotation.y += 1.5 * delta;
+    }
+
+    if (keys['d']) {
+        pirateShip.rotation.y -= 1.5 * delta;
+    }
+
+    pirate.position.set(
+        pirateShip.position.x,
+        0.9,
+        pirateShip.position.z
+    );
+
+    return;
+}
     let moveX = 0;
     let moveZ = 0;
 
